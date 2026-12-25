@@ -1,0 +1,88 @@
+name: BD Government Job Monitor
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run without sending Telegram notifications'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bd-government-job-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Monitor Official BD Govt Sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Asia/Dhaka
+      DB_DRIVER: ${{ secrets.DATABASE_URL != '' && 'postgres' || 'sqlite' }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SQLITE_DB_PATH: ./data/jobs.sqlite
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TELEGRAM_DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+      RESPECT_ROBOTS_TXT: 'true'
+      ENABLE_PDF_PARSING: 'true'
+      REPORTS_DIR: ./reports
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore Playwright browser cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Validate configuration & health check
+        run: |
+          echo "DB_DRIVER=$DB_DRIVER"
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::DATABASE_URL secret is not configured. SQLite on ephemeral GitHub runner will NOT persist across runs. Configure PostgreSQL DATABASE_URL for production persistence."
+          fi
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::warning::TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set. Running notifications in dry-run mode."
+          fi
+
+      - name: Run unit & integration tests
+        run: npm test
+
+      - name: Run database migration
+        run: npm run migrate
+
+      - name: Execute government job monitoring cycle
+        run: npm run monitor
+
+      - name: Export sanitized report & dashboard snapshot artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-radar-reports-${{ github.run_number }}
+          path: |
+            reports/latest-report.json
+            dashboard/public/data/radar-data.json
+          retention-days: 14
+          if-no-files-found: ignore

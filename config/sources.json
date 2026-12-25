@@ -1,0 +1,275 @@
+{
+  "version": "1.0.0",
+  "timezone": "Asia/Dhaka",
+  "updatedAt": "2026-12-25T09:00:00.000Z",
+  "sources": [
+    {
+      "id": "teletalk-alljobs",
+      "name": "Alljobs by Teletalk",
+      "url": "https://alljobs.teletalk.com.bd/",
+      "category": "teletalk",
+      "strategy": "playwright",
+      "active": true,
+      "priority": 1,
+      "language": "mixed",
+      "rateLimitMs": 2000,
+      "maxPages": 2,
+      "selectors": {
+        "item": "a[href*='jobs'], .job-card, .card, article, tr",
+        "title": "h2, h3, h4, .title, a",
+        "link": "a[href]",
+        "date": ".date, .deadline, time, td",
+        "pdf": "a[href$='.pdf'], a[href*='.pdf?']"
+      },
+      "notes": "Centralized official Teletalk government job application portal."
+    },
+    {
+      "id": "national-job-portal",
+      "name": "National Job Portal (jobs.gov.bd)",
+      "url": "https://jobs.gov.bd/",
+      "category": "central_portal",
+      "strategy": "playwright",
+      "active": true,
+      "priority": 1,
+      "language": "mixed",
+      "rateLimitMs": 2000,
+      "maxPages": 2,
+      "selectors": {
+        "item": ".job-item, .card, article, tr",
+        "title": "h2, h3, h4, .job-title, a",
+        "link": "a[href]",
+        "date": ".date, .deadline, time"
+      },
+      "notes": "Official ICT Division / BCC national employment portal."
+    },
+    {
+      "id": "bpsc-official",
+      "name": "Bangladesh Public Service Commission (BPSC)",
+      "url": "https://www.bpsc.gov.bd/",
+      "category": "bpsc",
+      "strategy": "static",
+      "active": true,
+      "priority": 1,
+      "language": "bn",
+      "rateLimitMs": 2000,
+      "maxPages": 1,
+      "selectors": {
+        "item": "table tr, ul.notice li, .notice-board li, .list-group-item, a[href$='.pdf']",
+        "title": "a",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf'], a[href*='pdf']"
+      },
+      "notes": "Official BPSC portal for BCS and Non-Cadre recruitment circulars."
+    },
+    {
+      "id": "bpsc-teletalk",
+      "name": "BPSC Teletalk Application Portal",
+      "url": "https://bpsc.teletalk.com.bd/",
+      "category": "teletalk",
+      "strategy": "static",
+      "active": true,
+      "priority": 1,
+      "language": "en",
+      "rateLimitMs": 1500,
+      "maxPages": 1,
+      "selectors": {
+        "item": "a[href$='.pdf'], .notice, li, tr",
+        "title": "a",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf']"
+      },
+      "notes": "Official BPSC online application and admit card portal."
+    },
+    {
+      "id": "bb-erecruitment",
+      "name": "Bangladesh Bank e-Recruitment",
+      "url": "https://erecruitment.bb.org.bd/onlineapp/joblist.php",
+      "category": "bank",
+      "strategy": "static",
+      "active": true,
+      "priority": 1,
+      "language": "en",
+      "rateLimitMs": 2000,
+      "maxPages": 1,
+      "selectors": {
+        "item": "table tr, .job-row, .card",
+        "title": "td a, h3, h4, a",
+        "link": "a[href]",
+        "date": "td",
+        "pdf": "a[href$='.pdf'], a[href*='circular']"
+      },
+      "notes": "Official Bangladesh Bank and Bankers' Selection Committee Secretariat (BSCS) recruitment portal."
+    },
+    {
+      "id": "police-teletalk",
+      "name": "Bangladesh Police Teletalk Portal",
+      "url": "https://police.teletalk.com.bd/",
+      "category": "police",
+      "strategy": "static",
+      "active": true,
+      "priority": 2,
+      "language": "en",
+      "rateLimitMs": 2000,
+      "maxPages": 1,
+      "selectors": {
+        "item": "a[href$='.pdf'], li, tr",
+        "title": "a",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf']"
+      },
+      "notes": "Official Bangladesh Police recruitment portal (TRC, SI, Sergeant)."
+    },
+    {
+      "id": "join-army",
+      "name": "Join Bangladesh Army",
+      "url": "https://join.army.mil.bd/",
+      "category": "armed_forces",
+      "strategy": "playwright",
+      "active": true,
+      "priority": 2,
+      "language": "en",
+      "rateLimitMs": 2500,
+      "maxPages": 1,
+      "selectors": {
+        "item": ".circular, .notice, .card, article, a[href*='circular']",
+        "title": "h2, h3, h4, .title, a",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf']"
+      },
+      "notes": "Official Bangladesh Army commission and soldier recruitment portal."
+    },
+    {
+      "id": "dghs-gov",
+      "name": "Directorate General of Health Services (DGHS)",
+      "url": "https://dghs.gov.bd/",
+      "category": "directorate",
+      "strategy": "static",
+      "active": true,
+      "priority": 2,
+      "language": "bn",
+      "rateLimitMs": 2000,
+      "maxPages": 1,
+      "selectors": {
+        "item": "table tr, ul li, .notice, a[href$='.pdf']",
+        "title": "a",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf']"
+      },
+      "notes": "Official DGHS notices and recruitment circulars."
+    },
+    {
+      "id": "dgfp-gov",
+      "name": "Directorate General of Family Planning (DGFP)",
+      "url": "https://dgfp.gov.bd/",
+      "category": "directorate",
+      "strategy": "static",
+      "active": true,
+      "priority": 2,
+      "language": "bn",
+      "rateLimitMs": 2000,
+      "maxPages": 1,
+      "selectors": {
+        "item": "table tr, ul li, .notice, a[href$='.pdf']",
+        "title": "a",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf']"
+      },
+      "notes": "Official DGFP recruitment circulars and notices."
+    },
+    {
+      "id": "dshe-gov",
+      "name": "Directorate of Secondary and Higher Education (DSHE)",
+      "url": "https://dshe.gov.bd/",
+      "category": "education",
+      "strategy": "static",
+      "active": true,
+      "priority": 2,
+      "language": "bn",
+      "rateLimitMs": 2000,
+      "maxPages": 1,
+      "selectors": {
+        "item": "table tr, ul li, .notice, a[href$='.pdf']",
+        "title": "a",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf']"
+      },
+      "notes": "Official DSHE education sector recruitment notices."
+    },
+    {
+      "id": "mopa-gov",
+      "name": "Ministry of Public Administration (MOPA)",
+      "url": "https://mopa.gov.bd/",
+      "category": "ministry",
+      "strategy": "static",
+      "active": true,
+      "priority": 2,
+      "language": "bn",
+      "rateLimitMs": 2000,
+      "maxPages": 1,
+      "selectors": {
+        "item": "table tr, ul li, .notice, a[href$='.pdf']",
+        "title": "a",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf']"
+      },
+      "notes": "Official Ministry of Public Administration notices."
+    },
+    {
+      "id": "du-ac-bd",
+      "name": "University of Dhaka (DU)",
+      "url": "https://www.du.ac.bd/",
+      "category": "university",
+      "strategy": "static",
+      "active": true,
+      "priority": 3,
+      "language": "mixed",
+      "rateLimitMs": 2000,
+      "maxPages": 1,
+      "selectors": {
+        "item": ".notice, .job, article, li, a[href*='job'], a[href*='recruit']",
+        "title": "a, h3, h4",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf']"
+      },
+      "notes": "Official University of Dhaka job opportunities and recruitment notices."
+    },
+    {
+      "id": "buet-ac-bd",
+      "name": "BUET Recruitment & Notices",
+      "url": "https://www.buet.ac.bd/",
+      "category": "university",
+      "strategy": "static",
+      "active": true,
+      "priority": 3,
+      "language": "en",
+      "rateLimitMs": 2000,
+      "maxPages": 1,
+      "selectors": {
+        "item": ".notice, article, li, a[href*='job'], a[href*='career'], a[href$='.pdf']",
+        "title": "a, h3, h4",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf']"
+      },
+      "notes": "Official Bangladesh University of Engineering and Technology notices."
+    },
+    {
+      "id": "skh-gov-bd",
+      "name": "Government Employees Hospital (SKH)",
+      "url": "https://www.skh.gov.bd/",
+      "category": "hospital",
+      "strategy": "static",
+      "active": true,
+      "priority": 3,
+      "language": "bn",
+      "rateLimitMs": 2000,
+      "maxPages": 1,
+      "selectors": {
+        "item": "table tr, ul li, .notice, a[href$='.pdf']",
+        "title": "a",
+        "link": "a[href]",
+        "pdf": "a[href$='.pdf']"
+      },
+      "notes": "Official Government Employees Hospital recruitment notices."
+    }
+  ]
+}

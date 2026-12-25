@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+dashboard/node_modules/
+
+# Build output
+dist/
+dashboard/dist/
+*.tsbuildinfo
+
+# Environment & Secrets (NEVER commit!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Local Database & Backups
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/backups/
+
+# Reports & Test Artifacts
+reports/*
+!reports/.gitkeep
+test-results/
+playwright-report/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
