@@ -123,6 +123,120 @@ export class TelegramBotClient implements NotificationSender {
     }
   }
 
+  /**
+   * Send a circular PDF document to Telegram (by URL or binary Buffer).
+   */
+  async sendDocument(
+    document: string | Buffer,
+    options: {
+      chatId?: string;
+      caption?: string;
+      filename?: string;
+      parseMode?: 'HTML';
+    } = {},
+  ): Promise<{ ok: boolean; messageId?: number; error?: string }> {
+    const chatId = options.chatId ?? this.defaultChatId;
+    if (!chatId) {
+      return { ok: false, error: 'TELEGRAM_CHAT_ID is not configured' };
+    }
+    const caption = (options.caption ?? '').slice(0, 1020);
+    try {
+      if (typeof document === 'string') {
+        const result = await this.request<{ message_id: number }>('sendDocument', {
+          chat_id: chatId,
+          document,
+          caption,
+          parse_mode: options.parseMode ?? 'HTML',
+        });
+        return { ok: true, messageId: result.message_id };
+      }
+
+      const form = new FormData();
+      form.append('chat_id', chatId);
+      if (caption) form.append('caption', caption);
+      form.append('parse_mode', options.parseMode ?? 'HTML');
+      form.append(
+        'document',
+        new Blob([new Uint8Array(document)], { type: 'application/pdf' }),
+        options.filename ?? 'circular.pdf',
+      );
+      const response = await fetch(`${this.baseUrl}/sendDocument`, {
+        method: 'POST',
+        body: form,
+      });
+      const data = (await response.json()) as {
+        ok: boolean;
+        result?: { message_id: number };
+        description?: string;
+      };
+      if (!response.ok || !data.ok) {
+        return { ok: false, error: data.description || `HTTP ${response.status}` };
+      }
+      return { ok: true, messageId: data.result?.message_id };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logger.error('Failed to send Telegram document', { error: msg });
+      return { ok: false, error: msg };
+    }
+  }
+
+  /**
+   * Send a circular image/photo to Telegram (by URL or binary Buffer).
+   */
+  async sendPhoto(
+    photo: string | Buffer,
+    options: {
+      chatId?: string;
+      caption?: string;
+      filename?: string;
+      parseMode?: 'HTML';
+    } = {},
+  ): Promise<{ ok: boolean; messageId?: number; error?: string }> {
+    const chatId = options.chatId ?? this.defaultChatId;
+    if (!chatId) {
+      return { ok: false, error: 'TELEGRAM_CHAT_ID is not configured' };
+    }
+    const caption = (options.caption ?? '').slice(0, 1020);
+    try {
+      if (typeof photo === 'string') {
+        const result = await this.request<{ message_id: number }>('sendPhoto', {
+          chat_id: chatId,
+          photo,
+          caption,
+          parse_mode: options.parseMode ?? 'HTML',
+        });
+        return { ok: true, messageId: result.message_id };
+      }
+
+      const form = new FormData();
+      form.append('chat_id', chatId);
+      if (caption) form.append('caption', caption);
+      form.append('parse_mode', options.parseMode ?? 'HTML');
+      form.append(
+        'photo',
+        new Blob([new Uint8Array(photo)], { type: 'image/png' }),
+        options.filename ?? 'circular.png',
+      );
+      const response = await fetch(`${this.baseUrl}/sendPhoto`, {
+        method: 'POST',
+        body: form,
+      });
+      const data = (await response.json()) as {
+        ok: boolean;
+        result?: { message_id: number };
+        description?: string;
+      };
+      if (!response.ok || !data.ok) {
+        return { ok: false, error: data.description || `HTTP ${response.status}` };
+      }
+      return { ok: true, messageId: data.result?.message_id };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      logger.error('Failed to send Telegram photo', { error: msg });
+      return { ok: false, error: msg };
+    }
+  }
+
   async getUpdates(offset?: number, timeoutSec = 20): Promise<TelegramUpdate[]> {
     return this.request<TelegramUpdate[]>('getUpdates', {
       offset,
