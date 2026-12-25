@@ -4,6 +4,7 @@ import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { scrapeDynamicSource } from '../../src/scrapers/dynamic-scraper.js';
 import { buildJobRecord } from '../../src/extractors/job-extractor.js';
+import { extractTextFromPdfBuffer } from '../../src/parsers/pdf-parser.js';
 
 const FIXTURE_HTML = fs.readFileSync(
   path.resolve(process.cwd(), 'tests/fixtures/sample-portal.html'),
@@ -58,4 +59,25 @@ test('Playwright dynamic scraper extracts Bangla & English fictional circulars',
   } finally {
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
   }
+});
+
+test('PDF parser extracts text from a real Playwright-generated PDF circular', async ({ page }) => {
+  await page.setContent(`
+    <html>
+      <body style="font-family: sans-serif; padding: 32px;">
+        <h1>Fictional Government Job Circular</h1>
+        <p>Position: Assistant Programmer (Grade-9)</p>
+        <p>Total Vacancies: 25</p>
+        <p>Application starts: 15 January 2027</p>
+        <p>Application Deadline: 15 February 2027</p>
+      </body>
+    </html>
+  `);
+
+  const pdfBuffer = await page.pdf({ format: 'A4' });
+  const parsed = await extractTextFromPdfBuffer(pdfBuffer);
+
+  expect(parsed.pageCount).toBe(1);
+  expect(parsed.text).toContain('Assistant Programmer');
+  expect(parsed.text).toContain('15 February 2027');
 });
