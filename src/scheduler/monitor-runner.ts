@@ -59,106 +59,134 @@ export async function runMonitoringCycle(options: MonitorRunnerOptions): Promise
   const errors: string[] = [];
   const sourceStatuses: MonitoringReport['sourceStatuses'] = [];
 
-  for (const source of sources) {
-    const srcStart = Date.now();
-    try {
-      const candidates = await scrapeSource(source, {
-        timeoutMs: env.REQUEST_TIMEOUT_MS,
-        maxRetries: env.MAX_RETRIES,
-        userAgent: env.USER_AGENT,
-        respectRobotsTxt: env.RESPECT_ROBOTS_TXT,
-        maxPages: env.MAX_PAGES_PER_SOURCE,
-        allowLocalhost,
-      });
-
-      for (const candidate of candidates) {
-        let pdfText = '';
-        if (env.ENABLE_PDF_PARSING && candidate.pdfUrl) {
-          const pdfResult = await downloadAndParsePdf(candidate.pdfUrl, {
+  // Process sources in bounded parallel batches for fast, reliable monitoring runs
+  const CONCURRENCY = 4;
+  for (let i = 0; i < sources.length; i += CONCURRENCY) {
+    const batch = sources.slice(i, i + CONCURRENCY);
+    await Promise.all(
+      batch.map(async (source) => {
+        const srcStart = Date.now();
+        try {
+          const candidates = await scrapeSource(source, {
             timeoutMs: env.REQUEST_TIMEOUT_MS,
-            maxBytes: env.PDF_DOWNLOAD_MAX_BYTES,
+            maxRetries: env.MAX_RETRIES,
             userAgent: env.USER_AGENT,
+            respectRobotsTxt: env.RESPECT_ROBOTS_TXT,
+            maxPages: env.MAX_PAGES_PER_SOURCE,
             allowLocalhost,
           });
-          if (pdfResult) {
-            pdfText = pdfResult.text;
+
+          for (const candidate of candidates) {
+            let pdfText = '';
+            let pdfAttachment: { buffer: Buffer; filename: string } | null = null;
+            if (env.ENABLE_PDF_PARSING && candidate.pdfUrl) {
+              const pdfResult = await downloadAndParsePdf(candidate.pdfUrl, {
+                timeoutMs: env.REQUEST_TIMEOUT_MS,
+                maxBytes: env.PDF_DOWNLOAD_MAX_BYTES,
+                userAgent: env.USER_AGENT,
+                allowLocalhost,
+              });
+              if (pdfResult) {
+                pdfText = pdfResult.text;
+              }
+              // Download valid PDF buffer up to 15 MB for Telegram document attachment
+              if (!pdfAttachment && candidate.pdfUrl) {
+                try {
+                  const pr = await fetch(candidate.pdfUrl, {
+                    headers: { 'User-Agent': env.USER_AGENT },
+                    signal: AbortSignal.timeout(15000),
+                  });
+                  if (pr.ok) {
+                    const buf = Buffer.from(await pr.arrayBuffer());
+                    if (buf.length > 0 && buf.length <= 15 * 1024 * 1024 && buf.subarray(0, 5).toString('ascii').startsWith('%PDF-')) {
+                      pdfAttachment = {
+                        buffer: buf,
+                        filename: `${source.id}-${Date.now()}.pdf`,
+                      };
+                    }
+                  }
+                } catch {
+                  // Ignore optional PDF download error; text + official link still delivered
+                }
+              }
+            }
+
+            const record = buildJobRecord(candidate, pdfText);
+            const deadlineEval = evaluateJobDeadline(record, todayIso);
+            record.applicationStatus = deadlineEval.status;
+
+            const upsert = await repo.upsertJob(record);
+
+            if (upsert.action === 'inserted') {
+              newCirculars++;
+              if (notificationEngine.shouldNotifyNewCircular(upsert.job)) {
+                const msg = formatNewCircularMessage(upsert.job);
+                const notifyRes = await notificationEngine.sendCircularWithMedia(upsert.job, msg, pdfAttachment);
+                if (notifyRes.sent) notificationsSent++;
+                if (notifyRes.error) notificationsFailed++;
+              }
+            } else if (upsert.action === 'updated') {
+              updatedCirculars++;
+              if (upsert.deadlineChanged && upsert.previousEndDate) {
+                deadlineChanges++;
+                const msg = formatDeadlineChangedMessage(upsert.job, upsert.previousEndDate);
+                const notifyRes = await notificationEngine.sendDeduped(
+                  upsert.job.id,
+                  'deadline_changed',
+                  msg,
+                  upsert.job.applicationEndDate ?? '',
+                );
+                if (notifyRes.sent) notificationsSent++;
+                if (notifyRes.error) notificationsFailed++;
+              }
+            } else {
+              duplicatesSkipped++;
+            }
           }
+
+          sourcesSucceeded++;
+          sourceStatuses.push({
+            sourceId: source.id,
+            sourceName: source.name,
+            ok: true,
+            itemsFound: candidates.length,
+            durationMs: Date.now() - srcStart,
+          });
+
+          await repo.upsertSourceHealth(
+            computeNextSourceHealth(source, existingHealthMap.get(source.id), {
+              ok: true,
+              itemsFound: candidates.length,
+            }),
+          );
+        } catch (err) {
+          sourcesFailed++;
+          const errorMsg = err instanceof Error ? err.message : String(err);
+          errors.push(`${source.id}: ${errorMsg}`);
+          logger.warn('Source scraping failed', { sourceId: source.id, error: errorMsg });
+
+          sourceStatuses.push({
+            sourceId: source.id,
+            sourceName: source.name,
+            ok: false,
+            itemsFound: 0,
+            error: errorMsg,
+            durationMs: Date.now() - srcStart,
+          });
+
+          await repo.upsertSourceHealth(
+            computeNextSourceHealth(source, existingHealthMap.get(source.id), {
+              ok: false,
+              itemsFound: 0,
+              error: errorMsg,
+            }),
+          );
         }
+      }),
+    );
 
-        const record = buildJobRecord(candidate, pdfText);
-        const deadlineEval = evaluateJobDeadline(record, todayIso);
-        record.applicationStatus = deadlineEval.status;
-
-        const upsert = await repo.upsertJob(record);
-
-        if (upsert.action === 'inserted') {
-          newCirculars++;
-          if (notificationEngine.shouldNotifyNewCircular(upsert.job)) {
-            const msg = formatNewCircularMessage(upsert.job);
-            const notifyRes = await notificationEngine.sendDeduped(upsert.job.id, 'new_circular', msg);
-            if (notifyRes.sent) notificationsSent++;
-            if (notifyRes.error) notificationsFailed++;
-          }
-        } else if (upsert.action === 'updated') {
-          updatedCirculars++;
-          if (upsert.deadlineChanged && upsert.previousEndDate) {
-            deadlineChanges++;
-            const msg = formatDeadlineChangedMessage(upsert.job, upsert.previousEndDate);
-            const notifyRes = await notificationEngine.sendDeduped(
-              upsert.job.id,
-              'deadline_changed',
-              msg,
-              upsert.job.applicationEndDate ?? '',
-            );
-            if (notifyRes.sent) notificationsSent++;
-            if (notifyRes.error) notificationsFailed++;
-          }
-        } else {
-          duplicatesSkipped++;
-        }
-      }
-
-      sourcesSucceeded++;
-      sourceStatuses.push({
-        sourceId: source.id,
-        sourceName: source.name,
-        ok: true,
-        itemsFound: candidates.length,
-        durationMs: Date.now() - srcStart,
-      });
-
-      await repo.upsertSourceHealth(
-        computeNextSourceHealth(source, existingHealthMap.get(source.id), {
-          ok: true,
-          itemsFound: candidates.length,
-        }),
-      );
-    } catch (err) {
-      sourcesFailed++;
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      errors.push(`${source.id}: ${errorMsg}`);
-      logger.warn('Source scraping failed', { sourceId: source.id, error: errorMsg });
-
-      sourceStatuses.push({
-        sourceId: source.id,
-        sourceName: source.name,
-        ok: false,
-        itemsFound: 0,
-        error: errorMsg,
-        durationMs: Date.now() - srcStart,
-      });
-
-      await repo.upsertSourceHealth(
-        computeNextSourceHealth(source, existingHealthMap.get(source.id), {
-          ok: false,
-          itemsFound: 0,
-          error: errorMsg,
-        }),
-      );
-    }
-
-    if (source.rateLimitMs > 0 && sources.length > 1) {
-      await sleep(Math.min(source.rateLimitMs, 3000));
+    if (i + CONCURRENCY < sources.length) {
+      await sleep(800);
     }
   }
 

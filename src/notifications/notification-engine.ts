@@ -6,6 +6,14 @@ import { logger } from '../utils/logger.js';
 
 export interface NotificationSender {
   sendMessage(text: string, chatId?: string): Promise<{ ok: boolean; messageId?: number; error?: string }>;
+  sendDocument?(
+    document: string | Buffer,
+    options?: { chatId?: string; caption?: string; filename?: string; parseMode?: 'HTML' },
+  ): Promise<{ ok: boolean; messageId?: number; error?: string }>;
+  sendPhoto?(
+    photo: string | Buffer,
+    options?: { chatId?: string; caption?: string; filename?: string; parseMode?: 'HTML' },
+  ): Promise<{ ok: boolean; messageId?: number; error?: string }>;
 }
 
 export class NotificationEngine {
@@ -64,6 +72,44 @@ export class NotificationEngine {
       createdAt,
     });
     return { sent: false, skipped: false, error: result.error };
+  }
+
+  /**
+   * Deliver a circular notification with optional PDF document attachment.
+   * Always sends the formatted text message (links + metadata), and if a valid PDF buffer
+   * is available, attaches the PDF document right after with safe fallback on failure.
+   */
+  async sendCircularWithMedia(
+    job: JobRecord,
+    text: string,
+    pdf?: { buffer: Buffer; filename: string } | null,
+  ): Promise<{ sent: boolean; skipped: boolean; error?: string }> {
+    const primary = await this.sendDeduped(job.id, 'new_circular', text);
+    if (primary.skipped || !primary.sent) return primary;
+
+    if (pdf && this.sender.sendDocument && !this.dryRun) {
+      try {
+        const caption = `📄 <b>Official Circular PDF</b>\n🏢 ${job.organization}\n💼 ${job.jobTitle}\n🔗 ${job.officialCircularUrl}`.slice(0, 1000);
+        const docRes = await this.sender.sendDocument(pdf.buffer, {
+          caption,
+          filename: pdf.filename,
+          parseMode: 'HTML',
+        });
+        if (!docRes.ok) {
+          logger.warn('PDF attachment failed (text alert already delivered)', {
+            jobId: job.id,
+            error: docRes.error,
+          });
+        }
+      } catch (err) {
+        logger.warn('PDF attachment threw error (text alert already delivered)', {
+          jobId: job.id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    return primary;
   }
 
   shouldNotifyNewCircular(job: JobRecord): boolean {
